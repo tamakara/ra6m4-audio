@@ -1,0 +1,42 @@
+{
+  "definedMacros": [
+    "_RENESAS_RA_",
+    "_RA_CORE=CM33",
+    "_RA_ORDINAL=1"
+  ],
+  "sourcePaths": [
+    "ra_gen",
+    "src",
+    "ra"
+  ],
+  "companionSourcePaths": [
+    "ra/aws",
+    "ra/arm"
+  ],
+  "excludedFilePaths": [],
+  "includePaths": [
+    "ra_cfg/fsp_cfg/bsp",
+    "ra_gen",
+    "ra_cfg/fsp_cfg",
+    "ra_cfg/aws",
+    "src",
+    "ra/fsp/inc",
+    "ra/fsp/inc/api",
+    "ra/fsp/inc/instances",
+    "ra/fsp/src/rm_freertos_port",
+    "ra/aws/FreeRTOS/FreeRTOS/Source/include",
+    "ra/arm/CMSIS_6/CMSIS/Core/Include"
+  ],
+  "libraryPaths": [],
+  "libraryNames": [],
+  "objectFiles": [],
+  "linkerScript": "script/fsp.ld",
+  "targetDeviceName": "R7FA6M4AF3CFP",
+  "entrySymbol": "Reset_Handler",
+  "isPreBuildContentGenEnabled": true,
+  "isPostBuildContentGenEnabled": true,
+  "isTargetDeviceSupportsTrustZone": true,
+  "buildOptionsMap": {},
+  "targetDeviceCommand": "R7FA6M4AF",
+  "targetCoreName": "CM33"
+}
