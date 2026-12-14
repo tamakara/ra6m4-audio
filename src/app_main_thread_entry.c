@@ -1,7 +1,7 @@
-#include "new_thread0.h"
-                /* New Thread entry function */
+#include "app_main_thread.h"
+                /* App Main Thread entry function */
                 /* pvParameters contains TaskHandle_t */
-                void new_thread0_entry(void * pvParameters)
+                void app_main_thread_entry(void * pvParameters)
                 {
                     FSP_PARAMETER_NOT_USED(pvParameters);
 

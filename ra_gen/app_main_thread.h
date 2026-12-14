@@ -1,16 +1,16 @@
 /* generated thread header file - do not edit */
-#ifndef NEW_THREAD0_H_
-#define NEW_THREAD0_H_
+#ifndef APP_MAIN_THREAD_H_
+#define APP_MAIN_THREAD_H_
 #include "bsp_api.h"
                 #include "FreeRTOS.h"
                 #include "task.h"
                 #include "semphr.h"
                 #include "hal_data.h"
                 #ifdef __cplusplus
-                extern "C" void new_thread0_entry(void * pvParameters);
+                extern "C" void app_main_thread_entry(void * pvParameters);
                 #else
-                extern void new_thread0_entry(void * pvParameters);
+                extern void app_main_thread_entry(void * pvParameters);
                 #endif
 FSP_HEADER
 FSP_FOOTER
-#endif /* NEW_THREAD0_H_ */
+#endif /* APP_MAIN_THREAD_H_ */
