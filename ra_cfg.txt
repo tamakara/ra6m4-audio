@@ -279,13 +279,13 @@ FSP Configuration
     General: Idle Should Yield: Enabled
     General: Use Task Notifications: Enabled
     General: Task Notification Array Entries: 1
-    General: Use Mutexes: Disabled
+    General: Use Mutexes: Enabled
     General: Use Recursive Mutexes: Disabled
     General: Use Counting Semaphores: Enabled
-    Hooks: Check For Stack Overflow: Enabled
+    Hooks: Check For Stack Overflow: Disabled
     General: Queue Registry Size: 10
     General: Use Queue Sets: Disabled
-    General: Use Time Slicing: Disabled
+    General: Use Time Slicing: Enabled
     General: Use Newlib Reentrant: Disabled
     General: Enable Backward Compatibility: Disabled
     General: Num Thread Local Storage Pointers: 5

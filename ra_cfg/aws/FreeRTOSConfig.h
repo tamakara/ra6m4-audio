@@ -80,7 +80,7 @@
             #define configTASK_NOTIFICATION_ARRAY_ENTRIES (1)
             #endif
             #ifndef configUSE_MUTEXES
-            #define configUSE_MUTEXES (0)
+            #define configUSE_MUTEXES (1)
             #endif
             #ifndef configUSE_RECURSIVE_MUTEXES
             #define configUSE_RECURSIVE_MUTEXES (0)
@@ -92,7 +92,7 @@
             #define configUSE_ALTERNATIVE_API (0U)
             #endif
             #ifndef configCHECK_FOR_STACK_OVERFLOW
-            #define configCHECK_FOR_STACK_OVERFLOW (1)
+            #define configCHECK_FOR_STACK_OVERFLOW (0)
             #endif
             #ifndef configQUEUE_REGISTRY_SIZE
             #define configQUEUE_REGISTRY_SIZE (10)
@@ -101,7 +101,7 @@
             #define configUSE_QUEUE_SETS (0)
             #endif
             #ifndef configUSE_TIME_SLICING
-            #define configUSE_TIME_SLICING (0)
+            #define configUSE_TIME_SLICING (1)
             #endif
             #ifndef configUSE_NEWLIB_REENTRANT
             #define configUSE_NEWLIB_REENTRANT (0)
