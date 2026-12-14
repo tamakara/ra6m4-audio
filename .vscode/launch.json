@@ -22,7 +22,7 @@
         ],
         "port": "3333"
       },
-      "initCommands": ["monitor reset halt"]
+      "initCommands": ["monitor reset halt", "load", "monitor reset halt"]
     }
   ]
 }
