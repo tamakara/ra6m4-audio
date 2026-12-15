@@ -8,6 +8,11 @@
             [1] = sci_uart_txi_isr, /* SCI9 TXI (Transmit data empty) */
             [2] = sci_uart_tei_isr, /* SCI9 TEI (Transmit end) */
             [3] = sci_uart_eri_isr, /* SCI9 ERI (Receive error) */
+            [4] = can_error_isr, /* CAN0 ERROR (Error interrupt) */
+            [5] = can_rx_isr, /* CAN0 MAILBOX RX (Reception complete interrupt) */
+            [6] = can_tx_isr, /* CAN0 MAILBOX TX (Transmission complete interrupt) */
+            [7] = can_rx_isr, /* CAN0 FIFO RX (Receive FIFO interrupt) */
+            [8] = can_tx_isr, /* CAN0 FIFO TX (Transmit FIFO interrupt) */
         };
         #if BSP_FEATURE_ICU_HAS_IELSR
         const bsp_interrupt_event_t g_interrupt_event_link_select[BSP_ICU_VECTOR_NUM_ENTRIES] =
@@ -16,6 +21,11 @@
             [1] = BSP_PRV_VECT_ENUM(EVENT_SCI9_TXI,GROUP1), /* SCI9 TXI (Transmit data empty) */
             [2] = BSP_PRV_VECT_ENUM(EVENT_SCI9_TEI,GROUP2), /* SCI9 TEI (Transmit end) */
             [3] = BSP_PRV_VECT_ENUM(EVENT_SCI9_ERI,GROUP3), /* SCI9 ERI (Receive error) */
+            [4] = BSP_PRV_VECT_ENUM(EVENT_CAN0_ERROR,GROUP4), /* CAN0 ERROR (Error interrupt) */
+            [5] = BSP_PRV_VECT_ENUM(EVENT_CAN0_MAILBOX_RX,GROUP5), /* CAN0 MAILBOX RX (Reception complete interrupt) */
+            [6] = BSP_PRV_VECT_ENUM(EVENT_CAN0_MAILBOX_TX,GROUP6), /* CAN0 MAILBOX TX (Transmission complete interrupt) */
+            [7] = BSP_PRV_VECT_ENUM(EVENT_CAN0_FIFO_RX,GROUP7), /* CAN0 FIFO RX (Receive FIFO interrupt) */
+            [8] = BSP_PRV_VECT_ENUM(EVENT_CAN0_FIFO_TX,GROUP0), /* CAN0 FIFO TX (Transmit FIFO interrupt) */
         };
         #endif
         #endif
