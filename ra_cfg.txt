@@ -263,6 +263,11 @@ FSP Configuration
     Parameter Checking: Default (BSP)
     FIFO Support: Disabled
     
+  Module "Flash (r_flash_hp)"
+    Parameter Checking: Default (BSP)
+    Code Flash Programming Enable: Disabled
+    Data Flash Programming Enable: Enabled
+    
   FreeRTOS
     General: Custom FreeRTOSConfig.h: 
     General: Use Preemption: Enabled
@@ -531,6 +536,13 @@ FSP Configuration
       Input: Mailbox 28-31 Group: Mailbox 28-31 Group Mask: 0x1FFFFFFF
       Interrupts: Interrupt Priority Level: Priority 12
       Interrupts: Transmit FIFO Interrupt Mode: Every Message
+      
+    Instance "g_flash0 Flash (r_flash_hp)"
+      Name: g_flash0
+      Data Flash Background Operation: Disabled
+      Callback: NULL
+      Flash Ready Interrupt Priority: Disabled
+      Flash Error Interrupt Priority: Disabled
       
   Thread "App Main Thread"
     Symbol: app_main_thread

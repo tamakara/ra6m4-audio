@@ -4,11 +4,23 @@
 #include <stdint.h>
 #include "bsp_api.h"
 #include "common_data.h"
+#include "r_flash_hp.h"
+#include "r_flash_api.h"
 #include "r_can.h"
 #include "r_can_api.h"
 #include "r_sci_uart.h"
             #include "r_uart_api.h"
 FSP_HEADER
+/* Flash on Flash HP Instance */
+extern const flash_instance_t g_flash0;
+
+/** Access the Flash HP instance using these structures when calling API functions directly (::p_api is not used). */
+extern flash_hp_instance_ctrl_t g_flash0_ctrl;
+extern const flash_cfg_t g_flash0_cfg;
+
+#ifndef NULL
+void NULL(flash_callback_args_t * p_args);
+#endif
 /** CAN on CAN Instance. */
 extern const can_instance_t g_can0;
 /** Access the CAN instance using these structures when calling API functions directly (::p_api is not used). */
