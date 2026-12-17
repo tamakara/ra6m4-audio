@@ -7,7 +7,9 @@
 #include "bsp/bsp_io.h"
 #include "bsp/bsp_uart.h"
 #include "drivers/drv_can.h"
+#include "drivers/drv_nvm.h"
 #include "middleware/can_matrix.h"
+#include "middleware/uds_server.h"
 
 #define KEY_SCAN_PERIOD_MS  (20U)
 #define CAN_TX_PERIOD_MS    (100U)
@@ -55,40 +57,50 @@ static void can_rx_task(void *pvParameters)
 
     for (;;)
     {
-        if (drv_can_recv(&msg, 50U))
+        /* 5 ms 超时轮询，兼顾及时接收 CAN 帧与驱动 ISO-TP CF 发送/S3 超时 */
+        if (drv_can_recv(&msg, 5U))
         {
-            if (can_matrix_process_rx(msg.id, msg.data, msg.dlc, msg.rx_tick_ms))
+            if (uds_server_on_can_rx(msg.id, msg.data, msg.dlc, msg.rx_tick_ms))
+            {
+                /* 已由 ISO-TP / UDS 诊断服务消费 */
+            }
+            else if (can_matrix_process_rx(msg.id, msg.data, msg.dlc, msg.rx_tick_ms))
             {
                 rx_log_div++;
-                /* 每 10 帧打印一次解析摘要，避免串口刷屏影响实时性 */
                 if (0U == (rx_log_div % 10U))
                 {
                     can_vehicle_state_t st;
                     can_matrix_get_state(&st);
                     bsp_uart_printf("[%lu ms] CAN RX | Spd=%u.%u km/h Turn=%u Belt=%u Gear=%u | Radar=%u cm Alert=%u EQ=%u | CntErr=%lu/%lu\r\n",
-                                        (unsigned long) msg.rx_tick_ms,
-                                        (unsigned int) (st.speed_0p1_kmh / 10U),
-                                        (unsigned int) (st.speed_0p1_kmh % 10U),
-                                        (unsigned int) st.turn_signal,
-                                        (unsigned int) st.seatbelt_unbuckled,
-                                        (unsigned int) st.gear_pos,
-                                        (unsigned int) st.radar_dist_cm,
-                                        (unsigned int) st.adas_alert_level,
-                                        (unsigned int) st.eq_preset_req,
-                                        (unsigned long) st.bcm_cnt_err,
-                                        (unsigned long) st.adas_cnt_err);
+                                    (unsigned long) msg.rx_tick_ms,
+                                    (unsigned int) (st.speed_0p1_kmh / 10U),
+                                    (unsigned int) (st.speed_0p1_kmh % 10U),
+                                    (unsigned int) st.turn_signal,
+                                    (unsigned int) st.seatbelt_unbuckled,
+                                    (unsigned int) st.gear_pos,
+                                    (unsigned int) st.radar_dist_cm,
+                                    (unsigned int) st.adas_alert_level,
+                                    (unsigned int) st.eq_preset_req,
+                                    (unsigned long) st.bcm_cnt_err,
+                                    (unsigned long) st.adas_cnt_err);
                 }
             }
         }
 
-        bool is_timeout = false;
         uint32_t now_ms = (uint32_t) (xTaskGetTickCount() * portTICK_PERIOD_MS);
+        uds_server_poll(now_ms);
+
+        bool is_timeout = false;
         if (can_matrix_check_timeout(now_ms, &is_timeout))
         {
             bsp_led_set(BSP_LED3, is_timeout);
+            if (is_timeout)
+            {
+                (void) drv_nvm_set_dtc(NVM_DTC_BIT_BCM_TIMEOUT);
+            }
             bsp_uart_printf("[%lu ms] BCM 0x100 %s!\r\n",
-                                (unsigned long) now_ms,
-                                is_timeout ? "TIMEOUT (>500ms)" : "RECOVERED");
+                            (unsigned long) now_ms,
+                            is_timeout ? "TIMEOUT (>500ms, DTC 0xC10087 logged)" : "RECOVERED");
         }
     }
 }
@@ -143,12 +155,23 @@ void app_main_run(void)
     bsp_uart_printf(" Heap  : %u B free\r\n", (unsigned int) xPortGetFreeHeapSize());
     bsp_uart_printf("========================================\r\n");
 
+    bool nvm_ok = drv_nvm_init();
+    nvm_data_t nvm;
+    drv_nvm_get(&nvm);
+    bsp_uart_printf("drv_nvm_init: %s | EQ=%u SVC=%u DTC=0x%08lX Writes=%lu\r\n",
+                    nvm_ok ? "OK" : "FAIL",
+                    (unsigned int) nvm.eq_preset,
+                    (unsigned int) nvm.svc_enable,
+                    (unsigned long) nvm.dtc_mask,
+                    (unsigned long) nvm.write_count);
+
     can_matrix_init();
+    uds_server_init();
     bool can_ok = drv_can_init();
     bsp_uart_printf("drv_can_init (500 kbps): %s\r\n", can_ok ? "OK" : "FAIL");
 
     (void) xTaskCreate(key_scan_task, "key_scan", 512U, NULL, tskIDLE_PRIORITY + 2U, NULL);
-    (void) xTaskCreate(can_rx_task,   "can_rx",   768U, NULL, tskIDLE_PRIORITY + 3U, NULL);
+    (void) xTaskCreate(can_rx_task,   "can_rx",   1024U, NULL, tskIDLE_PRIORITY + 3U, NULL);
     (void) xTaskCreate(can_tx_task,   "can_tx",   512U, NULL, tskIDLE_PRIORITY + 3U, NULL);
 
     uint32_t beat = 0U;
@@ -162,13 +185,14 @@ void app_main_run(void)
             drv_can_stats_t cstats;
             drv_can_get_stats(&cstats);
             uint32_t ms = (uint32_t) (xTaskGetTickCount() * portTICK_PERIOD_MS);
-            bsp_uart_printf("[%lu ms] Heartbeat #%lu | CAN rx=%lu tx=%lu err=%lu | FreeHeap=%u B\r\n",
-                                (unsigned long) ms,
-                                (unsigned long) (beat / 10U),
-                                (unsigned long) cstats.rx_count,
-                                (unsigned long) cstats.tx_count,
-                                (unsigned long) cstats.bus_err_count,
-                                (unsigned int) xPortGetFreeHeapSize());
+            bsp_uart_printf("[%lu ms] Heartbeat #%lu | CAN rx=%lu tx=%lu err=%lu | UDS=%s | FreeHeap=%u B\r\n",
+                            (unsigned long) ms,
+                            (unsigned long) (beat / 10U),
+                            (unsigned long) cstats.rx_count,
+                            (unsigned long) cstats.tx_count,
+                            (unsigned long) cstats.bus_err_count,
+                            uds_server_is_extended_session() ? "EXT" : "DEF",
+                            (unsigned int) xPortGetFreeHeapSize());
         }
 
         vTaskDelay(pdMS_TO_TICKS(HEARTBEAT_PERIOD_MS));
