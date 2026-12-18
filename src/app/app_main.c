@@ -6,26 +6,29 @@
 
 #include "bsp/bsp_io.h"
 #include "bsp/bsp_uart.h"
+#include "drivers/drv_audio.h"
 #include "drivers/drv_can.h"
 #include "drivers/drv_nvm.h"
 #include "drivers/drv_power.h"
+#include "middleware/audio_dsp.h"
 #include "middleware/can_matrix.h"
 #include "middleware/uds_server.h"
 
 #define KEY_SCAN_PERIOD_MS   (20U)
 #define CAN_TX_PERIOD_MS     (100U)
 #define HEARTBEAT_PERIOD_MS  (500U)
-#define CAN_IDLE_SLEEP_MS    (15000U) /* 总线静默 15 秒自动进入 Software Standby */
-#define RTC_WAKE_PERIOD_SEC  (15U)    /* 休眠 15 秒后由 32.768 kHz RTC 定时唤醒 */
+#define CAN_IDLE_SLEEP_MS    (30000U) /* 30 秒无交互自动休眠，方便音频实测 */
+#define RTC_WAKE_PERIOD_SEC  (15U)
 
-static volatile uint32_t s_last_can_rx_ms = 0U;
-static volatile bool     s_manual_sleep   = false;
+static volatile uint32_t s_last_activity_ms = 0U;
+static volatile bool     s_manual_sleep     = false;
 
 static void key_scan_task(void *pvParameters)
 {
     FSP_PARAMETER_NOT_USED(pvParameters);
 
-    bool prev_state[BSP_KEY_COUNT] = {false, false};
+    bool    prev_state[BSP_KEY_COUNT] = {false, false};
+    uint8_t demo_idx                  = 0U;
 
     for (;;)
     {
@@ -36,9 +39,33 @@ static void key_scan_task(void *pvParameters)
             if (now && (!prev_state[i]))
             {
                 uint32_t ms = (uint32_t) (xTaskGetTickCount() * portTICK_PERIOD_MS);
+                s_last_activity_ms = ms;
+
                 if (BSP_KEY_SW1 == (bsp_key_t) i)
                 {
-                    bsp_uart_printf("[%lu ms] SW1 pressed\r\n", (unsigned long) ms);
+                    demo_idx = (uint8_t) ((demo_idx % 4U) + 1U);
+                    if (4U == demo_idx)
+                    {
+                        /* 同时触发安全带和弦 + ADAS 告警，实听 Ducking 闪避混音效果 */
+                        audio_dsp_trigger_chime(CHIME_SEATBELT, 0U);
+                        audio_dsp_trigger_chime(CHIME_ADAS, 0U);
+                        bsp_uart_printf("[%lu ms] SW1 -> Chime: ADAS + Seatbelt (Ducking Mix)\r\n", (unsigned long) ms);
+                    }
+                    else if (3U == demo_idx)
+                    {
+                        audio_dsp_trigger_chime(CHIME_RADAR, 45U);
+                        bsp_uart_printf("[%lu ms] SW1 -> Chime: Radar PDC (45 cm)\r\n", (unsigned long) ms);
+                    }
+                    else if (2U == demo_idx)
+                    {
+                        audio_dsp_trigger_chime(CHIME_SEATBELT, 0U);
+                        bsp_uart_printf("[%lu ms] SW1 -> Chime: Seatbelt Chord\r\n", (unsigned long) ms);
+                    }
+                    else
+                    {
+                        audio_dsp_trigger_chime(CHIME_TURN, 0U);
+                        bsp_uart_printf("[%lu ms] SW1 -> Chime: Turn Signal Tick\r\n", (unsigned long) ms);
+                    }
                 }
                 else
                 {
@@ -64,31 +91,31 @@ static void can_rx_task(void *pvParameters)
     {
         if (drv_can_recv(&msg, 5U))
         {
-            s_last_can_rx_ms = msg.rx_tick_ms;
+            s_last_activity_ms = msg.rx_tick_ms;
 
             if (uds_server_on_can_rx(msg.id, msg.data, msg.dlc, msg.rx_tick_ms))
             {
-                /* 已由 ISO-TP / UDS 诊断服务消费 */
+                /* UDS 写入参数后实时同步到 DSP 引擎 */
+                nvm_data_t nvm;
+                drv_nvm_get(&nvm);
+                audio_dsp_set_config((audio_eq_preset_t) nvm.eq_preset, (0U != nvm.svc_enable), false);
             }
             else if (can_matrix_process_rx(msg.id, msg.data, msg.dlc, msg.rx_tick_ms))
             {
                 rx_log_div++;
-                if (0U == (rx_log_div % 10U))
+                if (0U == (rx_log_div % 20U))
                 {
                     can_vehicle_state_t st;
                     can_matrix_get_state(&st);
-                    bsp_uart_printf("[%lu ms] CAN RX | Spd=%u.%u km/h Turn=%u Belt=%u Gear=%u | Radar=%u cm Alert=%u EQ=%u | CntErr=%lu/%lu\r\n",
+                    bsp_uart_printf("[%lu ms] CAN RX | Spd=%u.%u km/h Turn=%u Belt=%u | Radar=%u cm Alert=%u EQ=%u\r\n",
                                     (unsigned long) msg.rx_tick_ms,
                                     (unsigned int) (st.speed_0p1_kmh / 10U),
                                     (unsigned int) (st.speed_0p1_kmh % 10U),
                                     (unsigned int) st.turn_signal,
                                     (unsigned int) st.seatbelt_unbuckled,
-                                    (unsigned int) st.gear_pos,
                                     (unsigned int) st.radar_dist_cm,
                                     (unsigned int) st.adas_alert_level,
-                                    (unsigned int) st.eq_preset_req,
-                                    (unsigned long) st.bcm_cnt_err,
-                                    (unsigned long) st.adas_cnt_err);
+                                    (unsigned int) st.eq_preset_req);
                 }
             }
         }
@@ -115,22 +142,51 @@ static void can_tx_task(void *pvParameters)
 {
     FSP_PARAMETER_NOT_USED(pvParameters);
 
-    TickType_t last_wake = xTaskGetTickCount();
-    uint8_t    alive_cnt = 0U;
+    TickType_t last_wake  = xTaskGetTickCount();
+    uint8_t    alive_cnt  = 0U;
+    uint32_t   tick_100ms = 0U;
 
     for (;;)
     {
+        tick_100ms++;
+
         can_vehicle_state_t vstate;
         drv_can_stats_t     cstats;
+        audio_dsp_status_t  astatus;
         can_matrix_get_state(&vstate);
         drv_can_get_stats(&cstats);
+        audio_dsp_get_status(&astatus);
+
+        /* 同步实时麦克风噪底给 UDS 0x22 0x0101 */
+        uds_server_set_runtime_info((uint8_t) drv_power_get_last_wakeup(), astatus.ambient_dbfs);
+
+        /* CAN 实车信号联动触发车载提示音（当收到有效 CAN 帧且未超时） */
+        if (vstate.bcm_ever_rx && (!vstate.bcm_timeout))
+        {
+            if ((vstate.adas_alert_level >= 3U) && (0U == (tick_100ms % 4U)))
+            {
+                audio_dsp_trigger_chime(CHIME_ADAS, 0U);
+            }
+            if ((vstate.turn_signal > 0U) && (0U == (tick_100ms % 5U)))
+            {
+                audio_dsp_trigger_chime(CHIME_TURN, 0U);
+            }
+            else if (vstate.seatbelt_unbuckled && (0U == (tick_100ms % 15U)))
+            {
+                audio_dsp_trigger_chime(CHIME_SEATBELT, 0U);
+            }
+            else if (vstate.adas_ever_rx && (vstate.radar_dist_cm < 120U) && (0U == (tick_100ms % 6U)))
+            {
+                audio_dsp_trigger_chime(CHIME_RADAR, vstate.radar_dist_cm);
+            }
+        }
 
         can_audio_status_t status;
-        status.active_chime_type  = vstate.adas_alert_level;
+        status.active_chime_type  = (uint8_t) astatus.active_chime;
         status.node_state         = vstate.bcm_timeout ? CAN_NODE_STATE_BCM_TIMEOUT : CAN_NODE_STATE_NORMAL;
         status.bcm_timeout_flag   = vstate.bcm_timeout;
-        status.current_gain_db    = 0;
-        status.ambient_noise_dbfs = -60;
+        status.current_gain_db    = astatus.svc_gain_db;
+        status.ambient_noise_dbfs = astatus.ambient_dbfs;
         uint32_t total_err        = vstate.bcm_cnt_err + vstate.adas_cnt_err + cstats.bus_err_count;
         status.rx_error_count     = (total_err > 255U) ? 255U : (uint8_t) total_err;
         status.alive_counter      = alive_cnt;
@@ -178,34 +234,40 @@ void app_main_run(void)
 
     bool pwr_ok = drv_power_init();
     bsp_uart_printf("drv_power_init (Standby/IRQ10/IRQ1/RTC): %s\r\n", pwr_ok ? "OK" : "FAIL");
-    bsp_uart_printf("Hint: Press SW2 to sleep now, or wait 15s CAN idle (wake: SW1 / CAN / RTC 15s)\r\n");
 
-    s_last_can_rx_ms = (uint32_t) (xTaskGetTickCount() * portTICK_PERIOD_MS);
+    audio_dsp_init();
+    audio_dsp_set_config((audio_eq_preset_t) nvm.eq_preset, (0U != nvm.svc_enable), false);
+    bool aud_ok = drv_audio_init(audio_dsp_process_block) && drv_audio_start();
+    bsp_uart_printf("drv_audio_init (SSIE0 Full-Duplex 16.3kHz + DSP): %s\r\n", aud_ok ? "OK" : "FAIL");
+    bsp_uart_printf("Hint: Press SW1 to play 4 chimes | Press SW2 to enter Standby\r\n");
 
-    (void) xTaskCreate(key_scan_task, "key_scan", 512U, NULL, tskIDLE_PRIORITY + 2U, NULL);
+    /* 上电自动播一声柔和安全带欢迎音，直观验证喇叭发声与防 Pop */
+    vTaskDelay(pdMS_TO_TICKS(200U));
+    audio_dsp_trigger_chime(CHIME_SEATBELT, 0U);
+
+    s_last_activity_ms = (uint32_t) (xTaskGetTickCount() * portTICK_PERIOD_MS);
+
+    (void) xTaskCreate(key_scan_task, "key_scan", 512U,  NULL, tskIDLE_PRIORITY + 2U, NULL);
     (void) xTaskCreate(can_rx_task,   "can_rx",   1024U, NULL, tskIDLE_PRIORITY + 3U, NULL);
-    (void) xTaskCreate(can_tx_task,   "can_tx",   512U, NULL, tskIDLE_PRIORITY + 3U, NULL);
+    (void) xTaskCreate(can_tx_task,   "can_tx",   512U,  NULL, tskIDLE_PRIORITY + 3U, NULL);
 
     uint32_t beat = 0U;
     for (;;)
     {
         uint32_t now_ms = (uint32_t) (xTaskGetTickCount() * portTICK_PERIOD_MS);
-        bool can_idle = ((now_ms - s_last_can_rx_ms) >= CAN_IDLE_SLEEP_MS);
+        bool idle_timeout = ((now_ms - s_last_activity_ms) >= CAN_IDLE_SLEEP_MS);
 
-        /* 仅当不在 UDS 扩展诊断会话时允许休眠（车规诊断期锁止休眠） */
-        if ((s_manual_sleep || can_idle) && (!uds_server_is_extended_session()))
+        if ((s_manual_sleep || idle_timeout) && (!uds_server_is_extended_session()) && (!audio_dsp_is_playing()))
         {
             s_manual_sleep = false;
-            bsp_uart_printf("[%lu ms] Entering Software Standby (wake: SW1 / CAN / RTC %us)...\r\n",
+            bsp_uart_printf("[%lu ms] Entering Software Standby (Amp muted, wake: SW1/CAN/RTC %us)...\r\n",
                             (unsigned long) now_ms,
                             (unsigned int) RTC_WAKE_PERIOD_SEC);
-            vTaskDelay(pdMS_TO_TICKS(30U)); /* 等待串口日志最后一字节发送完毕 */
+            vTaskDelay(pdMS_TO_TICKS(30U));
 
             drv_wakeup_src_t src = drv_power_enter_standby(RTC_WAKE_PERIOD_SEC);
-            uds_server_set_runtime_info((uint8_t) src, -60);
-
             uint32_t wake_ms = (uint32_t) (xTaskGetTickCount() * portTICK_PERIOD_MS);
-            s_last_can_rx_ms = wake_ms;
+            s_last_activity_ms = wake_ms;
             bsp_uart_printf("[%lu ms] Woke up from Standby! Source = %s (code=%u)\r\n",
                             (unsigned long) wake_ms,
                             drv_power_wakeup_name(src),
@@ -215,18 +277,27 @@ void app_main_run(void)
         bsp_led_toggle(BSP_LED1);
         beat++;
 
-        if (0U == (beat % 10U))
+        if (0U == (beat % 4U))
         {
-            drv_can_stats_t cstats;
-            drv_can_get_stats(&cstats);
-            bsp_uart_printf("[%lu ms] Heartbeat #%lu | CAN rx=%lu tx=%lu | UDS=%s | LastWake=%s | Heap=%u B\r\n",
+            drv_audio_perf_t   perf;
+            audio_dsp_status_t ast;
+            drv_audio_get_perf(&perf);
+            audio_dsp_get_status(&ast);
+
+            /* 每块 7851 us，CPU 负载千分比 = avg_dsp_us * 1000 / 7851 */
+            uint32_t cpu_x10 = (perf.avg_dsp_us * 1000U) / 7851U;
+            bsp_uart_printf("[%lu ms] Audio | Blk=%lu Err=%lu | DSP=%lu/%lu us (CPU %lu.%lu%%) | Mic=%d/%d dBFS SVC=+%ddB Gate=%lu\r\n",
                             (unsigned long) now_ms,
-                            (unsigned long) (beat / 10U),
-                            (unsigned long) cstats.rx_count,
-                            (unsigned long) cstats.tx_count,
-                            uds_server_is_extended_session() ? "EXT" : "DEF",
-                            drv_power_wakeup_name(drv_power_get_last_wakeup()),
-                            (unsigned int) xPortGetFreeHeapSize());
+                            (unsigned long) perf.dma_blocks,
+                            (unsigned long) perf.i2s_err_count,
+                            (unsigned long) perf.avg_dsp_us,
+                            (unsigned long) perf.max_dsp_us,
+                            (unsigned long) (cpu_x10 / 10U),
+                            (unsigned long) (cpu_x10 % 10U),
+                            (int) ast.instant_dbfs,
+                            (int) ast.ambient_dbfs,
+                            (int) ast.svc_gain_db,
+                            (unsigned long) ast.svc_gate_frozen);
         }
 
         vTaskDelay(pdMS_TO_TICKS(HEARTBEAT_PERIOD_MS));

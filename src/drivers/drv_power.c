@@ -8,6 +8,7 @@
 
 #include "bsp/bsp_io.h"
 #include "bsp/bsp_uart.h"
+#include "drivers/drv_audio.h"
 #include "drivers/drv_can.h"
 
 static volatile drv_wakeup_src_t s_last_wakeup = DRV_WAKEUP_NONE;
@@ -127,10 +128,11 @@ drv_wakeup_src_t drv_power_enter_standby(uint32_t rtc_wake_sec)
         return DRV_WAKEUP_NONE;
     }
 
-    /* 1. 熄灭板载指示灯，关闭 CAN0 / UART9 外设（停重发与无关中断）并让 TJA1042 进 Standby */
+    /* 1. 熄灭板载指示灯，安全静音关停音频 SSIE0/GPT1，关闭 CAN0/UART9 并让 TJA1042 进 Standby */
     bsp_led_set(BSP_LED1, false);
     bsp_led_set(BSP_LED2, false);
     bsp_led_set(BSP_LED3, false);
+    drv_audio_suspend();
     drv_can_suspend();
     drv_can_set_standby(true);
     bsp_uart_suspend();
@@ -162,6 +164,7 @@ drv_wakeup_src_t drv_power_enter_standby(uint32_t rtc_wake_sec)
 
     bsp_uart_resume();
     drv_can_resume();
+    drv_audio_resume();
     return s_last_wakeup;
 }
 
