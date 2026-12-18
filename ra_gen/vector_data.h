@@ -6,7 +6,7 @@
         #endif
                 /* Number of interrupts allocated */
         #ifndef VECTOR_DATA_IRQ_COUNT
-        #define VECTOR_DATA_IRQ_COUNT    (13)
+        #define VECTOR_DATA_IRQ_COUNT    (16)
         #endif
         /* ISR prototypes */
         void sci_uart_rxi_isr(void);
@@ -19,6 +19,9 @@
         void r_icu_isr(void);
         void rtc_alarm_periodic_isr(void);
         void rtc_carry_isr(void);
+        void ssi_txi_isr(void);
+        void ssi_rxi_isr(void);
+        void ssi_int_isr(void);
 
         /* Vector table allocations */
         #define VECTOR_NUMBER_SCI9_RXI ((IRQn_Type) 0) /* SCI9 RXI (Receive data full) */
@@ -47,8 +50,14 @@
         #define RTC_ALARM_IRQn          ((IRQn_Type) 11) /* RTC ALARM (Alarm interrupt) */
         #define VECTOR_NUMBER_RTC_CARRY ((IRQn_Type) 12) /* RTC CARRY (Carry interrupt) */
         #define RTC_CARRY_IRQn          ((IRQn_Type) 12) /* RTC CARRY (Carry interrupt) */
+        #define VECTOR_NUMBER_SSI0_TXI ((IRQn_Type) 13) /* SSI0 TXI (Transmit data empty) */
+        #define SSI0_TXI_IRQn          ((IRQn_Type) 13) /* SSI0 TXI (Transmit data empty) */
+        #define VECTOR_NUMBER_SSI0_RXI ((IRQn_Type) 14) /* SSI0 RXI (Receive data full) */
+        #define SSI0_RXI_IRQn          ((IRQn_Type) 14) /* SSI0 RXI (Receive data full) */
+        #define VECTOR_NUMBER_SSI0_INT ((IRQn_Type) 15) /* SSI0 INT (Error interrupt) */
+        #define SSI0_INT_IRQn          ((IRQn_Type) 15) /* SSI0 INT (Error interrupt) */
         /* The number of entries required for the ICU vector table. */
-        #define BSP_ICU_VECTOR_NUM_ENTRIES (13)
+        #define BSP_ICU_VECTOR_NUM_ENTRIES (16)
 
         #ifdef __cplusplus
         }

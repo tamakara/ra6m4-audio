@@ -17,6 +17,9 @@
             [10] = r_icu_isr, /* ICU IRQ1 (External pin interrupt 1) */
             [11] = rtc_alarm_periodic_isr, /* RTC ALARM (Alarm interrupt) */
             [12] = rtc_carry_isr, /* RTC CARRY (Carry interrupt) */
+            [13] = ssi_txi_isr, /* SSI0 TXI (Transmit data empty) */
+            [14] = ssi_rxi_isr, /* SSI0 RXI (Receive data full) */
+            [15] = ssi_int_isr, /* SSI0 INT (Error interrupt) */
         };
         #if BSP_FEATURE_ICU_HAS_IELSR
         const bsp_interrupt_event_t g_interrupt_event_link_select[BSP_ICU_VECTOR_NUM_ENTRIES] =
@@ -34,6 +37,9 @@
             [10] = BSP_PRV_VECT_ENUM(EVENT_ICU_IRQ1,GROUP2), /* ICU IRQ1 (External pin interrupt 1) */
             [11] = BSP_PRV_VECT_ENUM(EVENT_RTC_ALARM,GROUP3), /* RTC ALARM (Alarm interrupt) */
             [12] = BSP_PRV_VECT_ENUM(EVENT_RTC_CARRY,GROUP4), /* RTC CARRY (Carry interrupt) */
+            [13] = BSP_PRV_VECT_ENUM(EVENT_SSI0_TXI,GROUP5), /* SSI0 TXI (Transmit data empty) */
+            [14] = BSP_PRV_VECT_ENUM(EVENT_SSI0_RXI,GROUP6), /* SSI0 RXI (Receive data full) */
+            [15] = BSP_PRV_VECT_ENUM(EVENT_SSI0_INT,GROUP7), /* SSI0 INT (Error interrupt) */
         };
         #endif
         #endif
