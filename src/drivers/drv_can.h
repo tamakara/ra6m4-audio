@@ -45,4 +45,10 @@ bool drv_can_recv(drv_can_msg_t *out_msg, uint32_t timeout_ms);
  */
 void drv_can_get_stats(drv_can_stats_t *out_stats);
 
+/**
+ * @brief 休眠前关闭 CAN0 硬件控制器（停重发/清错误中断/省电），唤醒后重新打开
+ */
+void drv_can_suspend(void);
+void drv_can_resume(void);
+
 #endif /* DRV_CAN_H_ */

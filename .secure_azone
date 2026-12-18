@@ -8,6 +8,7 @@
             <slot name="P006.CM33" secure="true"/>
         </peripheral>
         <peripheral name="PORT1.CM33" group="PORT">
+            <slot name="P101.CM33" secure="true"/>
             <slot name="P102.CM33" secure="true"/>
             <slot name="P103.CM33" secure="true"/>
             <slot name="P105.CM33" secure="true"/>
@@ -24,6 +25,11 @@
         </peripheral>
         <peripheral name="SCI9.CM33" group="SCI" security="s"/>
         <peripheral name="CAN0.CM33" group="CAN" security="s"/>
+        <peripheral name="ICU_EXT_IRQ.CM33">
+            <slot name="ICU_EXT_IRQ10.CM33" secure="true"/>
+            <slot name="ICU_EXT_IRQ1.CM33" secure="true"/>
+        </peripheral>
+        <peripheral name="RTC.CM33" security="s"/>
         <peripheral name="ICU.CM33">
             <slot name="IRQ0.CM33" secure="true"/>
             <slot name="IRQ1.CM33" secure="true"/>
@@ -34,6 +40,10 @@
             <slot name="IRQ6.CM33" secure="true"/>
             <slot name="IRQ7.CM33" secure="true"/>
             <slot name="IRQ8.CM33" secure="true"/>
+            <slot name="IRQ9.CM33" secure="true"/>
+            <slot name="IRQ10.CM33" secure="true"/>
+            <slot name="IRQ11.CM33" secure="true"/>
+            <slot name="IRQ12.CM33" secure="true"/>
         </peripheral>
     </partition>
 </azone>

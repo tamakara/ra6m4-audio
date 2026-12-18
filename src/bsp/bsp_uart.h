@@ -15,4 +15,10 @@ bool bsp_uart_init(void);
  */
 void bsp_uart_printf(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 
+/**
+ * @brief 休眠前关闭 SCI9 硬件外设（省电并避免中断打断 Standby），唤醒后重新打开
+ */
+void bsp_uart_suspend(void);
+void bsp_uart_resume(void);
+
 #endif /* BSP_UART_H_ */

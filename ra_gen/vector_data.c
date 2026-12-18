@@ -13,6 +13,10 @@
             [6] = can_tx_isr, /* CAN0 MAILBOX TX (Transmission complete interrupt) */
             [7] = can_rx_isr, /* CAN0 FIFO RX (Receive FIFO interrupt) */
             [8] = can_tx_isr, /* CAN0 FIFO TX (Transmit FIFO interrupt) */
+            [9] = r_icu_isr, /* ICU IRQ10 (External pin interrupt 10) */
+            [10] = r_icu_isr, /* ICU IRQ1 (External pin interrupt 1) */
+            [11] = rtc_alarm_periodic_isr, /* RTC ALARM (Alarm interrupt) */
+            [12] = rtc_carry_isr, /* RTC CARRY (Carry interrupt) */
         };
         #if BSP_FEATURE_ICU_HAS_IELSR
         const bsp_interrupt_event_t g_interrupt_event_link_select[BSP_ICU_VECTOR_NUM_ENTRIES] =
@@ -26,6 +30,10 @@
             [6] = BSP_PRV_VECT_ENUM(EVENT_CAN0_MAILBOX_TX,GROUP6), /* CAN0 MAILBOX TX (Transmission complete interrupt) */
             [7] = BSP_PRV_VECT_ENUM(EVENT_CAN0_FIFO_RX,GROUP7), /* CAN0 FIFO RX (Receive FIFO interrupt) */
             [8] = BSP_PRV_VECT_ENUM(EVENT_CAN0_FIFO_TX,GROUP0), /* CAN0 FIFO TX (Transmit FIFO interrupt) */
+            [9] = BSP_PRV_VECT_ENUM(EVENT_ICU_IRQ10,GROUP1), /* ICU IRQ10 (External pin interrupt 10) */
+            [10] = BSP_PRV_VECT_ENUM(EVENT_ICU_IRQ1,GROUP2), /* ICU IRQ1 (External pin interrupt 1) */
+            [11] = BSP_PRV_VECT_ENUM(EVENT_RTC_ALARM,GROUP3), /* RTC ALARM (Alarm interrupt) */
+            [12] = BSP_PRV_VECT_ENUM(EVENT_RTC_CARRY,GROUP4), /* RTC CARRY (Carry interrupt) */
         };
         #endif
         #endif

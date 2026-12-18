@@ -160,3 +160,20 @@ void drv_can_get_stats(drv_can_stats_t *out_stats)
     *out_stats = s_stats;
     taskEXIT_CRITICAL();
 }
+
+void drv_can_suspend(void)
+{
+    if (s_inited)
+    {
+        (void) g_can0.p_api->close(g_can0.p_ctrl);
+    }
+}
+
+void drv_can_resume(void)
+{
+    if (s_inited)
+    {
+        drv_can_set_standby(false);
+        (void) g_can0.p_api->open(g_can0.p_ctrl, g_can0.p_cfg);
+    }
+}

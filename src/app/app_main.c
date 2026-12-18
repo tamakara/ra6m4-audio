@@ -8,12 +8,18 @@
 #include "bsp/bsp_uart.h"
 #include "drivers/drv_can.h"
 #include "drivers/drv_nvm.h"
+#include "drivers/drv_power.h"
 #include "middleware/can_matrix.h"
 #include "middleware/uds_server.h"
 
-#define KEY_SCAN_PERIOD_MS  (20U)
-#define CAN_TX_PERIOD_MS    (100U)
-#define HEARTBEAT_PERIOD_MS (500U)
+#define KEY_SCAN_PERIOD_MS   (20U)
+#define CAN_TX_PERIOD_MS     (100U)
+#define HEARTBEAT_PERIOD_MS  (500U)
+#define CAN_IDLE_SLEEP_MS    (15000U) /* 总线静默 15 秒自动进入 Software Standby */
+#define RTC_WAKE_PERIOD_SEC  (15U)    /* 休眠 15 秒后由 32.768 kHz RTC 定时唤醒 */
+
+static volatile uint32_t s_last_can_rx_ms = 0U;
+static volatile bool     s_manual_sleep   = false;
 
 static void key_scan_task(void *pvParameters)
 {
@@ -32,13 +38,12 @@ static void key_scan_task(void *pvParameters)
                 uint32_t ms = (uint32_t) (xTaskGetTickCount() * portTICK_PERIOD_MS);
                 if (BSP_KEY_SW1 == (bsp_key_t) i)
                 {
-                    bsp_led_toggle(BSP_LED2);
-                    bsp_uart_printf("[%lu ms] SW1 pressed -> LED2 toggled\r\n", (unsigned long) ms);
+                    bsp_uart_printf("[%lu ms] SW1 pressed\r\n", (unsigned long) ms);
                 }
                 else
                 {
-                    bsp_led_toggle(BSP_LED3);
-                    bsp_uart_printf("[%lu ms] SW2 pressed -> LED3 toggled\r\n", (unsigned long) ms);
+                    bsp_uart_printf("[%lu ms] SW2 pressed -> Request immediate Standby!\r\n", (unsigned long) ms);
+                    s_manual_sleep = true;
                 }
             }
             prev_state[i] = now;
@@ -57,9 +62,10 @@ static void can_rx_task(void *pvParameters)
 
     for (;;)
     {
-        /* 5 ms 超时轮询，兼顾及时接收 CAN 帧与驱动 ISO-TP CF 发送/S3 超时 */
         if (drv_can_recv(&msg, 5U))
         {
+            s_last_can_rx_ms = msg.rx_tick_ms;
+
             if (uds_server_on_can_rx(msg.id, msg.data, msg.dlc, msg.rx_tick_ms))
             {
                 /* 已由 ISO-TP / UDS 诊断服务消费 */
@@ -170,6 +176,12 @@ void app_main_run(void)
     bool can_ok = drv_can_init();
     bsp_uart_printf("drv_can_init (500 kbps): %s\r\n", can_ok ? "OK" : "FAIL");
 
+    bool pwr_ok = drv_power_init();
+    bsp_uart_printf("drv_power_init (Standby/IRQ10/IRQ1/RTC): %s\r\n", pwr_ok ? "OK" : "FAIL");
+    bsp_uart_printf("Hint: Press SW2 to sleep now, or wait 15s CAN idle (wake: SW1 / CAN / RTC 15s)\r\n");
+
+    s_last_can_rx_ms = (uint32_t) (xTaskGetTickCount() * portTICK_PERIOD_MS);
+
     (void) xTaskCreate(key_scan_task, "key_scan", 512U, NULL, tskIDLE_PRIORITY + 2U, NULL);
     (void) xTaskCreate(can_rx_task,   "can_rx",   1024U, NULL, tskIDLE_PRIORITY + 3U, NULL);
     (void) xTaskCreate(can_tx_task,   "can_tx",   512U, NULL, tskIDLE_PRIORITY + 3U, NULL);
@@ -177,6 +189,29 @@ void app_main_run(void)
     uint32_t beat = 0U;
     for (;;)
     {
+        uint32_t now_ms = (uint32_t) (xTaskGetTickCount() * portTICK_PERIOD_MS);
+        bool can_idle = ((now_ms - s_last_can_rx_ms) >= CAN_IDLE_SLEEP_MS);
+
+        /* 仅当不在 UDS 扩展诊断会话时允许休眠（车规诊断期锁止休眠） */
+        if ((s_manual_sleep || can_idle) && (!uds_server_is_extended_session()))
+        {
+            s_manual_sleep = false;
+            bsp_uart_printf("[%lu ms] Entering Software Standby (wake: SW1 / CAN / RTC %us)...\r\n",
+                            (unsigned long) now_ms,
+                            (unsigned int) RTC_WAKE_PERIOD_SEC);
+            vTaskDelay(pdMS_TO_TICKS(30U)); /* 等待串口日志最后一字节发送完毕 */
+
+            drv_wakeup_src_t src = drv_power_enter_standby(RTC_WAKE_PERIOD_SEC);
+            uds_server_set_runtime_info((uint8_t) src, -60);
+
+            uint32_t wake_ms = (uint32_t) (xTaskGetTickCount() * portTICK_PERIOD_MS);
+            s_last_can_rx_ms = wake_ms;
+            bsp_uart_printf("[%lu ms] Woke up from Standby! Source = %s (code=%u)\r\n",
+                            (unsigned long) wake_ms,
+                            drv_power_wakeup_name(src),
+                            (unsigned int) src);
+        }
+
         bsp_led_toggle(BSP_LED1);
         beat++;
 
@@ -184,14 +219,13 @@ void app_main_run(void)
         {
             drv_can_stats_t cstats;
             drv_can_get_stats(&cstats);
-            uint32_t ms = (uint32_t) (xTaskGetTickCount() * portTICK_PERIOD_MS);
-            bsp_uart_printf("[%lu ms] Heartbeat #%lu | CAN rx=%lu tx=%lu err=%lu | UDS=%s | FreeHeap=%u B\r\n",
-                            (unsigned long) ms,
+            bsp_uart_printf("[%lu ms] Heartbeat #%lu | CAN rx=%lu tx=%lu | UDS=%s | LastWake=%s | Heap=%u B\r\n",
+                            (unsigned long) now_ms,
                             (unsigned long) (beat / 10U),
                             (unsigned long) cstats.rx_count,
                             (unsigned long) cstats.tx_count,
-                            (unsigned long) cstats.bus_err_count,
                             uds_server_is_extended_session() ? "EXT" : "DEF",
+                            drv_power_wakeup_name(drv_power_get_last_wakeup()),
                             (unsigned int) xPortGetFreeHeapSize());
         }
 

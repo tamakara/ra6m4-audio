@@ -1,5 +1,121 @@
 /* generated HAL source file - do not edit */
 #include "hal_data.h"
+rtc_instance_ctrl_t g_rtc0_ctrl;
+const rtc_error_adjustment_cfg_t g_rtc0_err_cfg =
+{
+    .adjustment_mode         = RTC_ERROR_ADJUSTMENT_MODE_AUTOMATIC,
+    .adjustment_period       = RTC_ERROR_ADJUSTMENT_PERIOD_10_SECOND,
+    .adjustment_type         = RTC_ERROR_ADJUSTMENT_NONE,
+    .adjustment_value        = 0,
+};
+const rtc_cfg_t g_rtc0_cfg =
+{
+    .clock_source            = RTC_CLOCK_SOURCE_SUBCLK,
+    .freq_compare_value = 255,
+    .p_err_cfg               = &g_rtc0_err_cfg,
+    .p_callback              = rtc_callback,
+    .p_context               = NULL,
+    .p_extend                = NULL,
+    .alarm_ipl               = (12),
+    .periodic_ipl            = (BSP_IRQ_DISABLED),
+    .carry_ipl               = (12),
+#if defined(VECTOR_NUMBER_RTC_ALARM)
+    .alarm_irq               = VECTOR_NUMBER_RTC_ALARM,
+#else
+    .alarm_irq               = FSP_INVALID_VECTOR,
+#endif
+#if defined(VECTOR_NUMBER_RTC_PERIOD)
+    .periodic_irq            = VECTOR_NUMBER_RTC_PERIOD,
+#else
+    .periodic_irq            = FSP_INVALID_VECTOR,
+#endif
+#if defined(VECTOR_NUMBER_RTC_CARRY)
+    .carry_irq               = VECTOR_NUMBER_RTC_CARRY,
+#else
+    .carry_irq               = FSP_INVALID_VECTOR,
+#endif
+};
+/* Instance structure to use this module. */
+const rtc_instance_t g_rtc0 =
+{
+    .p_ctrl        = &g_rtc0_ctrl,
+    .p_cfg         = &g_rtc0_cfg,
+    .p_api         = &g_rtc_on_rtc
+};
+#if BSP_TZ_NONSECURE_BUILD
+ #if defined(BSP_CFG_CLOCKS_SECURE) && BSP_CFG_CLOCKS_SECURE
+  #error "The LPM module requires CGC registers to be non-secure when it is used in a TrustZone Non-secure project."
+ #endif
+#endif
+
+lpm_instance_ctrl_t g_lpm0_ctrl;
+
+const lpm_cfg_t g_lpm0_cfg =
+{
+    .low_power_mode     = LPM_MODE_STANDBY,
+    .standby_wake_sources       = LPM_STANDBY_WAKE_SOURCE_IRQ1 | LPM_STANDBY_WAKE_SOURCE_IRQ10 | LPM_STANDBY_WAKE_SOURCE_RTCALM |  (lpm_standby_wake_source_t) 0,
+#if BSP_FEATURE_ICU_HAS_WUPEN2
+    .standby_wake_sources_2     =  (lpm_standby_wake_source_2_t) 0,
+#endif
+#if BSP_FEATURE_LPM_HAS_SNOOZE
+    .snooze_cancel_sources      = LPM_SNOOZE_CANCEL_SOURCE_NONE,
+    .snooze_request_source      = (lpm_snooze_request_t) LPM_SNOOZE_REQUEST_RXD0_FALLING,
+#if BSP_FEATURE_LPM_SNZEDCR_MASK > 0
+    .snooze_end_sources         =  (lpm_snooze_end_t) 0,
+#endif
+    .dtc_state_in_snooze        = LPM_SNOOZE_DTC_DISABLE,
+#endif
+#if BSP_FEATURE_LPM_HAS_SBYCR_OPE
+    .output_port_enable         = LPM_OUTPUT_PORT_ENABLE_RETAIN,
+#endif
+#if BSP_FEATURE_LPM_HAS_DEEP_STANDBY
+    .io_port_state                = LPM_IO_PORT_NO_CHANGE,
+    .power_supply_state           = LPM_POWER_SUPPLY_DEEPCUT0,
+    .deep_standby_cancel_source   =  (lpm_deep_standby_cancel_source_t) 0,
+    .deep_standby_cancel_edge     =  (lpm_deep_standby_cancel_edge_t) 0,
+#if BSP_FEATURE_LPM_HAS_DPSBYCR_DCSSMODE
+    .deep_standby_soft_start_mode = 0,
+#endif
+#endif
+#if BSP_FEATURE_LPM_HAS_PDRAMSCR
+    .ram_retention_cfg.ram_retention = (uint16_t) ( 0),
+    .ram_retention_cfg.tcm_retention = false,
+#endif
+#if BSP_FEATURE_LPM_HAS_DPSBYCR_SRKEEP
+    .ram_retention_cfg.standby_ram_retention = false,
+#endif
+#if BSP_FEATURE_LPM_HAS_LDO_SKEEP
+    .ldo_standby_cfg.pll1_ldo = false,
+    .ldo_standby_cfg.pll2_ldo = false,
+    .ldo_standby_cfg.hoco_ldo = false,
+#endif
+#if BSP_FEATURE_LPM_HAS_FLASH_MODE_SELECT
+    .lpm_flash_mode_select = false,
+#endif
+#if BSP_FEATURE_LPM_HAS_HOCO_STARTUP_SPEED_MODE
+    .lpm_hoco_startup_speed = false,
+#endif
+#if BSP_FEATURE_LPM_HAS_STANDBY_SOSC_SELECT
+    .lpm_standby_sosc = false,
+#endif
+#if BSP_FEATURE_LPM_HAS_DSLPWUPIRQEN0
+    .deep_sleep_wake_source0 = (lpm_deep_sleep_wake_source_t) ( 0),
+#endif
+#if BSP_FEATURE_LPM_HAS_DSLPWUPIRQEN1
+    .deep_sleep_wake_source1 = (lpm_deep_sleep_wake_source_t) ( 0),
+#endif
+#if BSP_FEATURE_LPM_HAS_DSLPWUPIRQEN2
+    .deep_sleep_wake_source2 = (lpm_deep_sleep_wake_source_t) ( 0),
+#endif
+    .p_extend           = NULL,
+};
+
+const lpm_instance_t g_lpm0 =
+{
+    .p_api = &g_lpm_on_lpm,
+    .p_ctrl = &g_lpm0_ctrl,
+    .p_cfg = &g_lpm0_cfg
+};
 flash_hp_instance_ctrl_t g_flash0_ctrl;
 const flash_cfg_t g_flash0_cfg =
 {

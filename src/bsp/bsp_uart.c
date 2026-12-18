@@ -96,3 +96,19 @@ void bsp_uart_printf(const char *fmt, ...)
 
     (void) xSemaphoreGive(s_uart_mutex);
 }
+
+void bsp_uart_suspend(void)
+{
+    if (s_initialized)
+    {
+        (void) g_uart9.p_api->close(g_uart9.p_ctrl);
+    }
+}
+
+void bsp_uart_resume(void)
+{
+    if (s_initialized)
+    {
+        (void) g_uart9.p_api->open(g_uart9.p_ctrl, g_uart9.p_cfg);
+    }
+}
