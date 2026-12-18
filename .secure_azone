@@ -27,6 +27,10 @@
         <peripheral name="PORT4.CM33" group="PORT">
             <slot name="P404.CM33" secure="true"/>
             <slot name="P405.CM33" secure="true"/>
+            <slot name="P415.CM33" secure="true"/>
+        </peripheral>
+        <peripheral name="PORT7.CM33" group="PORT">
+            <slot name="P708.CM33" secure="true"/>
         </peripheral>
         <peripheral name="SCI9.CM33" group="SCI" security="s"/>
         <peripheral name="CAN0.CM33" group="CAN" security="s"/>
@@ -36,7 +40,7 @@
         </peripheral>
         <peripheral name="RTC.CM33" security="s"/>
         <peripheral name="SSIE0.CM33" group="SSIE" security="s"/>
-        <peripheral name="GPT1.CM33" group="GPT" security="s"/>
+        <peripheral name="GPT0.CM33" group="GPT" security="s"/>
         <peripheral name="ICU.CM33">
             <slot name="IRQ0.CM33" secure="true"/>
             <slot name="IRQ1.CM33" secure="true"/>

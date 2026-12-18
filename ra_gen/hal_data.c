@@ -6,8 +6,8 @@ gpt_instance_ctrl_t g_timer_audio_clk_ctrl;
 const gpt_extended_pwm_cfg_t g_timer_audio_clk_pwm_extend =
 {
     .trough_ipl             = (BSP_IRQ_DISABLED),
-#if defined(VECTOR_NUMBER_GPT1_COUNTER_UNDERFLOW)
-    .trough_irq             = VECTOR_NUMBER_GPT1_COUNTER_UNDERFLOW,
+#if defined(VECTOR_NUMBER_GPT0_COUNTER_UNDERFLOW)
+    .trough_irq             = VECTOR_NUMBER_GPT0_COUNTER_UNDERFLOW,
 #else
     .trough_irq             = FSP_INVALID_VECTOR,
 #endif
@@ -46,33 +46,33 @@ const gpt_extended_cfg_t g_timer_audio_clk_extend =
     .compare_match_d_ipl = (BSP_IRQ_DISABLED),
     .compare_match_e_ipl = (BSP_IRQ_DISABLED),
     .compare_match_f_ipl = (BSP_IRQ_DISABLED),
-#if defined(VECTOR_NUMBER_GPT1_CAPTURE_COMPARE_A)
-    .capture_a_irq         = VECTOR_NUMBER_GPT1_CAPTURE_COMPARE_A,
+#if defined(VECTOR_NUMBER_GPT0_CAPTURE_COMPARE_A)
+    .capture_a_irq         = VECTOR_NUMBER_GPT0_CAPTURE_COMPARE_A,
 #else
     .capture_a_irq         = FSP_INVALID_VECTOR,
 #endif
-#if defined(VECTOR_NUMBER_GPT1_CAPTURE_COMPARE_B)
-    .capture_b_irq         = VECTOR_NUMBER_GPT1_CAPTURE_COMPARE_B,
+#if defined(VECTOR_NUMBER_GPT0_CAPTURE_COMPARE_B)
+    .capture_b_irq         = VECTOR_NUMBER_GPT0_CAPTURE_COMPARE_B,
 #else
     .capture_b_irq         = FSP_INVALID_VECTOR,
 #endif
-#if defined(VECTOR_NUMBER_GPT1_COMPARE_C)
-    .compare_match_c_irq   = VECTOR_NUMBER_GPT1_COMPARE_C,
+#if defined(VECTOR_NUMBER_GPT0_COMPARE_C)
+    .compare_match_c_irq   = VECTOR_NUMBER_GPT0_COMPARE_C,
 #else
     .compare_match_c_irq   = FSP_INVALID_VECTOR,
 #endif
-#if defined(VECTOR_NUMBER_GPT1_COMPARE_D)
-    .compare_match_d_irq   = VECTOR_NUMBER_GPT1_COMPARE_D,
+#if defined(VECTOR_NUMBER_GPT0_COMPARE_D)
+    .compare_match_d_irq   = VECTOR_NUMBER_GPT0_COMPARE_D,
 #else
     .compare_match_d_irq   = FSP_INVALID_VECTOR,
 #endif
-#if defined(VECTOR_NUMBER_GPT1_COMPARE_E)
-    .compare_match_e_irq   = VECTOR_NUMBER_GPT1_COMPARE_E,
+#if defined(VECTOR_NUMBER_GPT0_COMPARE_E)
+    .compare_match_e_irq   = VECTOR_NUMBER_GPT0_COMPARE_E,
 #else
     .compare_match_e_irq   = FSP_INVALID_VECTOR,
 #endif
-#if defined(VECTOR_NUMBER_GPT1_COMPARE_F)
-    .compare_match_f_irq   = VECTOR_NUMBER_GPT1_COMPARE_F,
+#if defined(VECTOR_NUMBER_GPT0_COMPARE_F)
+    .compare_match_f_irq   = VECTOR_NUMBER_GPT0_COMPARE_F,
 #else
     .compare_match_f_irq   = FSP_INVALID_VECTOR,
 #endif
@@ -111,7 +111,7 @@ const timer_cfg_t g_timer_audio_clk_cfg =
 {
     .mode                = TIMER_MODE_PERIODIC,
     /* Actual period: 4.791666666666667e-7 seconds. Actual duty: 50%. */ .period_counts = (uint32_t) 0x2e, .duty_cycle_counts = 0x17, .source_div = (timer_source_div_t)0,
-    .channel             = 1,
+    .channel             = 0,
     .p_callback          = NULL,
     /** If NULL then do not add & */
 #if defined(NULL)
@@ -121,8 +121,8 @@ const timer_cfg_t g_timer_audio_clk_cfg =
 #endif
     .p_extend            = &g_timer_audio_clk_extend,
     .cycle_end_ipl       = (BSP_IRQ_DISABLED),
-#if defined(VECTOR_NUMBER_GPT1_COUNTER_OVERFLOW)
-    .cycle_end_irq       = VECTOR_NUMBER_GPT1_COUNTER_OVERFLOW,
+#if defined(VECTOR_NUMBER_GPT0_COUNTER_OVERFLOW)
+    .cycle_end_irq       = VECTOR_NUMBER_GPT0_COUNTER_OVERFLOW,
 #else
     .cycle_end_irq       = FSP_INVALID_VECTOR,
 #endif
@@ -321,7 +321,7 @@ ssi_instance_ctrl_t     g_i2s0_ctrl;
             /** SSI instance configuration */
             const ssi_extended_cfg_t g_i2s0_cfg_extend =
             {
-                .audio_clock         = (ssi_audio_clock_t) SSI_AUDIO_CLOCK_INTERNAL,
+                .audio_clock         = (ssi_audio_clock_t) SSI_AUDIO_CLOCK_EXTERNAL,
                 .bit_clock_div       = SSI_CLOCK_DIV_2,
             };
 

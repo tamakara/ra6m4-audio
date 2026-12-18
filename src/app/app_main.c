@@ -286,10 +286,11 @@ void app_main_run(void)
 
             /* 每块 7851 us，CPU 负载千分比 = avg_dsp_us * 1000 / 7851 */
             uint32_t cpu_x10 = (perf.avg_dsp_us * 1000U) / 7851U;
-            bsp_uart_printf("[%lu ms] Audio | Blk=%lu Err=%lu | DSP=%lu/%lu us (CPU %lu.%lu%%) | Mic=%d/%d dBFS SVC=+%ddB Gate=%lu\r\n",
+            bsp_uart_printf("[%lu ms] Audio | Blk=%lu Err=%lu(0x%lX) | DSP=%lu/%lu us (CPU %lu.%lu%%) | Mic=%d/%d dBFS SVC=+%ddB Gate=%lu\r\n",
                             (unsigned long) now_ms,
                             (unsigned long) perf.dma_blocks,
                             (unsigned long) perf.i2s_err_count,
+                            (unsigned long) perf.last_err_code,
                             (unsigned long) perf.avg_dsp_us,
                             (unsigned long) perf.max_dsp_us,
                             (unsigned long) (cpu_x10 / 10U),

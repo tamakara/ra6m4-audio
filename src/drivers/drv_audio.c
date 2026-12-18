@@ -30,7 +30,8 @@ void i2s0_callback(i2s_callback_args_t *p_args)
         return;
     }
 
-    if ((I2S_EVENT_TX_EMPTY == p_args->event) || (I2S_EVENT_IDLE == p_args->event))
+    /* 全双工 writeRead 每块完成先报 RX_FULL、若停流才报 IDLE；仅在 RX_FULL 触发无缝乒乓，避免双通知 FSP_ERR_IN_USE */
+    if (I2S_EVENT_RX_FULL == p_args->event)
     {
         if (NULL != s_audio_task)
         {
@@ -62,7 +63,12 @@ static void audio_dsp_task(void *pvParameters)
     memset(s_rx_buf, 0, sizeof(s_rx_buf));
 
     /* 启动第 0 块全双工传输 */
-    (void) g_i2s0.p_api->writeRead(g_i2s0.p_ctrl, s_tx_buf[0], s_rx_buf[0], AUDIO_BLOCK_BYTES);
+    fsp_err_t init_err = g_i2s0.p_api->writeRead(g_i2s0.p_ctrl, s_tx_buf[0], s_rx_buf[0], AUDIO_BLOCK_BYTES);
+    if (FSP_SUCCESS != init_err)
+    {
+        s_perf.i2s_err_count++;
+        s_perf.last_err_code = (uint32_t) init_err;
+    }
 
     for (;;)
     {
@@ -95,10 +101,11 @@ static void audio_dsp_task(void *pvParameters)
         s_dsp_us_acc += us;
         s_perf.avg_dsp_us = (uint32_t) (s_dsp_us_acc / s_perf.dma_blocks);
 
-        /* 等待上一块即将播完的通知（TX_EMPTY / IDLE），最多等 50 ms 防死锁 */
+        /* 等待当前块 RX_FULL / IDLE 通知，最多等 50 ms 防死锁 */
         if (0U == ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(50U)))
         {
             s_perf.i2s_err_count++;
+            s_perf.last_err_code = 0xFFU; /* 超时无 I2S 时钟/中断 */
         }
 
         if (!s_suspended)
@@ -110,6 +117,7 @@ static void audio_dsp_task(void *pvParameters)
             if (FSP_SUCCESS != err)
             {
                 s_perf.i2s_err_count++;
+                s_perf.last_err_code = (uint32_t) err;
             }
             buf_idx = next_idx;
         }
@@ -191,6 +199,7 @@ void drv_audio_resume(void)
     (void) g_timer_audio_clk.p_api->start(g_timer_audio_clk.p_ctrl);
     (void) g_i2s0.p_api->open(g_i2s0.p_ctrl, g_i2s0.p_cfg);
     s_suspended = false;
+    (void) g_i2s0.p_api->writeRead(g_i2s0.p_ctrl, s_tx_buf[0], s_rx_buf[0], AUDIO_BLOCK_BYTES);
 }
 
 void drv_audio_get_perf(drv_audio_perf_t *out_perf)

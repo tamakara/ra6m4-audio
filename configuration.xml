@@ -548,7 +548,7 @@
       <property id="module.driver.i2s.pcm_width" value="module.driver.i2s.pcm_width.pcm_width_32"/>
       <property id="module.driver.i2s.word_length" value="module.driver.i2s.word_length.word_length_32"/>
       <property id="module.driver.i2s.ws_continue" value="module.driver.i2s.ws_continue.ws_continue_off"/>
-      <property id="module.driver.i2s.audio_clock" value="module.driver.i2s.audio_clock.audio_clock_gtioc1a"/>
+      <property id="module.driver.i2s.audio_clock" value="module.driver.i2s.audio_clock.audio_clock_external"/>
       <property id="module.driver.i2s.audio_clock_div" value="module.driver.i2s.audio_clock_div.2"/>
       <property id="module.driver.i2s.callback" value="i2s0_callback"/>
       <property id="module.driver.i2s.txi_ipl" value="board.icu.common.irq.priority10"/>
@@ -583,7 +583,7 @@
     </module>
     <module id="module.driver.timer_on_gpt.1485774119">
       <property id="module.driver.timer.name" value="g_timer_audio_clk"/>
-      <property id="module.driver.timer.channel" value="1"/>
+      <property id="module.driver.timer.channel" value="0"/>
       <property id="module.driver.timer.mode" value="module.driver.timer.mode.mode_periodic"/>
       <property id="module.driver.timer.period" value="2048000"/>
       <property id="module.driver.timer.compare_match.a.status" value="module.driver.timer.compare_match.a.status.disabled"/>
@@ -803,6 +803,8 @@
       <configSetting altId="debug0.mode.swd" configurationId="debug0.mode"/>
       <configSetting altId="debug0.swclk.p300" configurationId="debug0.swclk"/>
       <configSetting altId="debug0.swdio.p108" configurationId="debug0.swdio"/>
+      <configSetting altId="gpt0.gtioca.p415" configurationId="gpt0.gtioca"/>
+      <configSetting altId="gpt0.mode.gtiocaorgtiocb.free" configurationId="gpt0.mode"/>
       <configSetting altId="p002.output.low" configurationId="p002"/>
       <configSetting altId="p002.gpio_mode.gpio_mode_out.low" configurationId="p002.gpio_mode"/>
       <configSetting altId="p005.input" configurationId="p005"/>
@@ -841,6 +843,10 @@
       <configSetting altId="p404.gpio_mode.gpio_mode_out.low" configurationId="p404.gpio_mode"/>
       <configSetting altId="p405.output.low" configurationId="p405"/>
       <configSetting altId="p405.gpio_mode.gpio_mode_out.low" configurationId="p405.gpio_mode"/>
+      <configSetting altId="p415.gpt0.gtioca" configurationId="p415"/>
+      <configSetting altId="p415.gpio_mode.gpio_mode_peripheral" configurationId="p415.gpio_mode"/>
+      <configSetting altId="p708.ssi_common0.audio_clk" configurationId="p708"/>
+      <configSetting altId="p708.gpio_mode.gpio_mode_peripheral" configurationId="p708.gpio_mode"/>
       <configSetting altId="sci9.mode.asynchronous.free" configurationId="sci9.mode"/>
       <configSetting altId="sci9.rxd.p110" configurationId="sci9.rxd"/>
       <configSetting altId="sci9.txd.p109" configurationId="sci9.txd"/>
@@ -850,6 +856,9 @@
       <configSetting altId="ssi0.ssisck.p112" configurationId="ssi0.ssisck"/>
       <configSetting altId="ssi0.ssitxd.p115" configurationId="ssi0.ssitxd"/>
       <configSetting altId="ssi0.ssiws.p113" configurationId="ssi0.ssiws"/>
+      <configSetting altId="ssi_common0.audio_clk.p708" configurationId="ssi_common0.audio_clk"/>
+      <configSetting altId="ssi_common0.mode.audio_clk.c" configurationId="ssi_common0.mode"/>
+      <configSetting altId="ssi_common0.pairing.c" configurationId="ssi_common0.pairing"/>
     </pincfg>
   </raPinConfiguration>
 </raConfiguration>

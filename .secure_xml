@@ -60,6 +60,7 @@
       <configSetting altId="can0.ctx.p103" configurationId="can0.ctx" isUsedByDriver="true" peripheral="CAN0"/>
       <configSetting altId="debug0.swclk.p300" configurationId="debug0.swclk" isUsedByDriver="true" peripheral="DEBUG0"/>
       <configSetting altId="debug0.swdio.p108" configurationId="debug0.swdio" isUsedByDriver="true" peripheral="DEBUG0"/>
+      <configSetting altId="gpt0.gtioca.p415" configurationId="gpt0.gtioca" isUsedByDriver="true" peripheral="GPT0"/>
       <configSetting altId="p002.output.low" configurationId="p002"/>
       <configSetting altId="p002.gpio_mode.gpio_mode_out.low" configurationId="p002.gpio_mode"/>
       <configSetting altId="p005.input" configurationId="p005"/>
@@ -88,12 +89,15 @@
       <configSetting altId="p404.gpio_mode.gpio_mode_out.low" configurationId="p404.gpio_mode"/>
       <configSetting altId="p405.output.low" configurationId="p405"/>
       <configSetting altId="p405.gpio_mode.gpio_mode_out.low" configurationId="p405.gpio_mode"/>
+      <configSetting altId="p415.gpio_mode.gpio_mode_peripheral" configurationId="p415.gpio_mode"/>
+      <configSetting altId="p708.gpio_mode.gpio_mode_peripheral" configurationId="p708.gpio_mode"/>
       <configSetting altId="sci9.rxd.p110" configurationId="sci9.rxd" isUsedByDriver="true" peripheral="SCI9"/>
       <configSetting altId="sci9.txd.p109" configurationId="sci9.txd" isUsedByDriver="true" peripheral="SCI9"/>
       <configSetting altId="ssi0.ssirxd.p114" configurationId="ssi0.ssirxd" isUsedByDriver="true" peripheral="SSI0"/>
       <configSetting altId="ssi0.ssisck.p112" configurationId="ssi0.ssisck" isUsedByDriver="true" peripheral="SSI0"/>
       <configSetting altId="ssi0.ssitxd.p115" configurationId="ssi0.ssitxd" isUsedByDriver="true" peripheral="SSI0"/>
       <configSetting altId="ssi0.ssiws.p113" configurationId="ssi0.ssiws" isUsedByDriver="true" peripheral="SSI0"/>
+      <configSetting altId="ssi_common0.audio_clk.p708" configurationId="ssi_common0.audio_clk" peripheral="SSI_COMMON0"/>
     </pincfg>
   </raPinConfiguration>
 </raConfiguration>

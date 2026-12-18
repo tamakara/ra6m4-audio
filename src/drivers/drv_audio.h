@@ -16,6 +16,7 @@ typedef struct
     uint32_t max_dsp_us;
     uint32_t avg_dsp_us;
     uint32_t i2s_err_count;
+    uint32_t last_err_code;
 } drv_audio_perf_t;
 
 /**
