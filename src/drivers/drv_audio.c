@@ -11,6 +11,10 @@ static int32_t s_rx_buf[2][AUDIO_SLOT_WORDS] __attribute__((aligned(4)));
 
 static drv_audio_process_cb_t s_process_cb  = NULL;
 static TaskHandle_t           s_audio_task  = NULL;
+static volatile uint32_t      s_tx_active   = 0U; /* 当前硬件正在播的 TX 缓冲 */
+static volatile uint32_t      s_rx_active   = 0U; /* 当前硬件正在录的 RX 缓冲 */
+static volatile uint32_t      s_rx_ready    = 0U; /* 刚录完可供 DSP 消费的 RX 缓冲 */
+static volatile bool          s_stream_idle = false;
 static volatile bool          s_suspended   = false;
 static bool                   s_inited      = false;
 static drv_audio_perf_t       s_perf        = {0};
@@ -25,20 +29,69 @@ static void dwt_cycle_counter_enable(void)
 
 void i2s0_callback(i2s_callback_args_t *p_args)
 {
-    if (NULL == p_args)
+    if ((NULL == p_args) || s_suspended)
     {
         return;
     }
 
-    /* 全双工 writeRead 每块完成先报 RX_FULL、若停流才报 IDLE；仅在 RX_FULL 触发无缝乒乓，避免双通知 FSP_ERR_IN_USE */
-    if (I2S_EVENT_RX_FULL == p_args->event)
+    BaseType_t higher_woken = pdFALSE;
+
+    switch (p_args->event)
     {
-        if (NULL != s_audio_task)
+        case I2S_EVENT_TX_EMPTY:
         {
-            BaseType_t higher_woken = pdFALSE;
-            vTaskNotifyGiveFromISR(s_audio_task, &higher_woken);
-            portYIELD_FROM_ISR(higher_woken);
+            /* TX FIFO 仍有半满 (~500 us) 余量，立刻接力下一块 TX 缓冲 -> 零断流、零下溢 */
+            uint32_t next_tx = s_tx_active ^ 1U;
+            fsp_err_t err = g_i2s0.p_api->write(g_i2s0.p_ctrl, s_tx_buf[next_tx], AUDIO_BLOCK_BYTES);
+            if (FSP_SUCCESS == err)
+            {
+                s_tx_active = next_tx;
+            }
+            else
+            {
+                s_perf.i2s_err_count++;
+                s_perf.last_err_code = (uint32_t) err;
+            }
+
+            if (NULL != s_audio_task)
+            {
+                vTaskNotifyGiveFromISR(s_audio_task, &higher_woken);
+                portYIELD_FROM_ISR(higher_woken);
+            }
+            break;
         }
+
+        case I2S_EVENT_RX_FULL:
+        {
+            /* 当前 RX 缓冲刚录满，立刻切到另一块 RX 缓冲继续无缝采集麦克风 */
+            s_rx_ready = s_rx_active;
+            uint32_t next_rx = s_rx_active ^ 1U;
+            fsp_err_t err = g_i2s0.p_api->read(g_i2s0.p_ctrl, s_rx_buf[next_rx], AUDIO_BLOCK_BYTES);
+            if (FSP_SUCCESS == err)
+            {
+                s_rx_active = next_rx;
+            }
+            else
+            {
+                s_perf.i2s_err_count++;
+                s_perf.last_err_code = (uint32_t) err;
+            }
+            break;
+        }
+
+        case I2S_EVENT_IDLE:
+        {
+            s_stream_idle = true;
+            if (NULL != s_audio_task)
+            {
+                vTaskNotifyGiveFromISR(s_audio_task, &higher_woken);
+                portYIELD_FROM_ISR(higher_woken);
+            }
+            break;
+        }
+
+        default:
+            break;
     }
 }
 
@@ -48,27 +101,35 @@ void drv_audio_set_amp_enable(bool enable)
     (void) g_ioport.p_api->pinWrite(g_ioport.p_ctrl, AMP_SD_MODE, level);
 }
 
+static void audio_start_full_duplex(void)
+{
+    memset(s_tx_buf, 0, sizeof(s_tx_buf));
+    memset(s_rx_buf, 0, sizeof(s_rx_buf));
+    s_tx_active   = 0U;
+    s_rx_active   = 0U;
+    s_rx_ready    = 0U;
+    s_stream_idle = false;
+
+    /* 首次调用 writeRead 同时拉起全双工 TEN+REN；随后 TX/RX 各自独立零断流乒乓续传 */
+    fsp_err_t err = g_i2s0.p_api->writeRead(g_i2s0.p_ctrl, s_tx_buf[0], s_rx_buf[0], AUDIO_BLOCK_BYTES);
+    if (FSP_SUCCESS != err)
+    {
+        s_perf.i2s_err_count++;
+        s_perf.last_err_code = (uint32_t) err;
+    }
+}
+
 static void audio_dsp_task(void *pvParameters)
 {
     FSP_PARAMETER_NOT_USED(pvParameters);
 
-    uint32_t buf_idx = 0U;
     uint32_t clk_mhz = R_FSP_SystemClockHzGet(FSP_PRIV_CLOCK_ICLK) / 1000000U;
     if (0U == clk_mhz)
     {
         clk_mhz = 192U;
     }
 
-    memset(s_tx_buf, 0, sizeof(s_tx_buf));
-    memset(s_rx_buf, 0, sizeof(s_rx_buf));
-
-    /* 启动第 0 块全双工传输 */
-    fsp_err_t init_err = g_i2s0.p_api->writeRead(g_i2s0.p_ctrl, s_tx_buf[0], s_rx_buf[0], AUDIO_BLOCK_BYTES);
-    if (FSP_SUCCESS != init_err)
-    {
-        s_perf.i2s_err_count++;
-        s_perf.last_err_code = (uint32_t) init_err;
-    }
+    audio_start_full_duplex();
 
     for (;;)
     {
@@ -78,19 +139,35 @@ static void audio_dsp_task(void *pvParameters)
             continue;
         }
 
-        /* 排队下一块乒乓缓冲，确保全双工无断流 */
-        uint32_t next_idx = buf_idx ^ 1U;
+        if (0U == ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(50U)))
+        {
+            s_stream_idle = true;
+        }
+
+        if (s_suspended)
+        {
+            continue;
+        }
+
+        if (s_stream_idle)
+        {
+            audio_start_full_duplex();
+            continue;
+        }
+
+        /* 后台 7.85 ms 充裕窗口：消费最新录完的 RX 缓冲，并提前合成填充空闲的那块 TX 缓冲 */
+        uint32_t fill_tx   = s_tx_active ^ 1U;
+        uint32_t read_rx   = s_rx_ready;
         uint32_t cyc_start = DWT->CYCCNT;
         if (NULL != s_process_cb)
         {
-            s_process_cb(s_rx_buf[buf_idx], s_tx_buf[next_idx], AUDIO_FRAME_SAMPLES);
+            s_process_cb(s_rx_buf[read_rx], s_tx_buf[fill_tx], AUDIO_FRAME_SAMPLES);
         }
         else
         {
-            memset(s_tx_buf[next_idx], 0, AUDIO_BLOCK_BYTES);
+            memset(s_tx_buf[fill_tx], 0, AUDIO_BLOCK_BYTES);
         }
-        uint32_t cyc_elapsed = DWT->CYCCNT - cyc_start;
-        uint32_t us = cyc_elapsed / clk_mhz;
+        uint32_t us = (DWT->CYCCNT - cyc_start) / clk_mhz;
 
         s_perf.dma_blocks++;
         s_perf.last_dsp_us = us;
@@ -100,27 +177,6 @@ static void audio_dsp_task(void *pvParameters)
         }
         s_dsp_us_acc += us;
         s_perf.avg_dsp_us = (uint32_t) (s_dsp_us_acc / s_perf.dma_blocks);
-
-        /* 等待当前块 RX_FULL / IDLE 通知，最多等 50 ms 防死锁 */
-        if (0U == ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(50U)))
-        {
-            s_perf.i2s_err_count++;
-            s_perf.last_err_code = 0xFFU; /* 超时无 I2S 时钟/中断 */
-        }
-
-        if (!s_suspended)
-        {
-            fsp_err_t err = g_i2s0.p_api->writeRead(g_i2s0.p_ctrl,
-                                                    s_tx_buf[next_idx],
-                                                    s_rx_buf[next_idx],
-                                                    AUDIO_BLOCK_BYTES);
-            if (FSP_SUCCESS != err)
-            {
-                s_perf.i2s_err_count++;
-                s_perf.last_err_code = (uint32_t) err;
-            }
-            buf_idx = next_idx;
-        }
     }
 }
 
@@ -135,7 +191,7 @@ bool drv_audio_init(drv_audio_process_cb_t process_cb)
     drv_audio_set_amp_enable(false); /* 上电锁死硬件静音防爆音 */
     dwt_cycle_counter_enable();
 
-    /* 1. 启动 GPT1 内部 2.087 MHz 音频基准时钟 (GTIOC1A -> SSIE0) */
+    /* 1. 启动 GPT0 2.087 MHz 音频基准时钟 (P415 GTIOC0A -> P708 AUDIO_CLK) */
     if (FSP_SUCCESS != g_timer_audio_clk.p_api->open(g_timer_audio_clk.p_ctrl, g_timer_audio_clk.p_cfg))
     {
         return false;
@@ -199,7 +255,7 @@ void drv_audio_resume(void)
     (void) g_timer_audio_clk.p_api->start(g_timer_audio_clk.p_ctrl);
     (void) g_i2s0.p_api->open(g_i2s0.p_ctrl, g_i2s0.p_cfg);
     s_suspended = false;
-    (void) g_i2s0.p_api->writeRead(g_i2s0.p_ctrl, s_tx_buf[0], s_rx_buf[0], AUDIO_BLOCK_BYTES);
+    audio_start_full_duplex();
 }
 
 void drv_audio_get_perf(drv_audio_perf_t *out_perf)
