@@ -1,43 +1,29 @@
-# Build outputs
-build/
-Debug/
-Release/
-*.o
-*.obj
-*.d
-*.a
+# Build artifacts
+**/build/
 *.elf
 *.bin
 *.hex
 *.srec
+*.sbd
 *.map
 *.lst
-*.su
-*.cyclo
+*.o
+*.d
+*.obj
 
-# CMake & clangd generated artifacts
+# Tooling & IDE caches
 compile_commands.json
-CMakeUserPresets.json
 .cache/
 .clangd/
 rasc_conf_cmd_err.txt
-
-# RASC / IDE local files
+rasc_cmd_log.txt
 .theia/
 .settings/
-.metadata/
 *.code-workspace
-*.bak
+__pycache__/
+*.pyc
+.venv/
 
-# VS Code transient files (keep cmake-kits.json / launch.json)
-.vscode/*
+# Keep project-level VS Code kit/debug configs
 !.vscode/cmake-kits.json
 !.vscode/launch.json
-
-# Python & OS
-__pycache__/
-*.py[cod]
-.venv/
-venv/
-.DS_Store
-Thumbs.db
